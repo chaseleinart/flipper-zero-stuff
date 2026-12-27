@@ -65,6 +65,12 @@
   figure, .card { min-width: 0; }
   .figure-head { margin-bottom: 7px; }
   .legend, .note { margin-top: 8px; }
+  .map-controls, .toggle { display: flex; flex-wrap: wrap; gap: 5px; }
+  .map-controls { gap: 6px 16px; margin-bottom: 9px; }
+  .map-controls button { font-size: .85rem; }
+  button[aria-pressed="true"] { color: var(--bg); background: var(--a); border-color: var(--a); }
+  .card .burst-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 9px; }
+  .burst-picker select { width: auto; margin: 0; }
   .a { color: var(--a); }
   .b { color: var(--b); }
   .viewfinder {
@@ -130,7 +136,7 @@
 <body>
 <main id="top">
   <header class="masthead">
-    <a class="brand" href="#top">Infrared explorer</a>
+    <a class="brand" href="#top" id="brand"></a>
     <nav aria-label="Explorer">
       <a href="#compare">Compare</a>
       <a href="#captures">Inventory</a>
@@ -139,9 +145,9 @@
   </header>
   <div class="hero">
     <div class="intro">
-      <p class="label">Flipper Zero · IR archive</p>
-      <h1>Infrared <span>explorer</span></h1>
-      <p class="description">Compare saved infrared signals. Inspect recorded pulse envelopes or the decoded address and command stored on the Flipper.</p>
+      <p class="label" id="archive-label"></p>
+      <h1 id="title"></h1>
+      <p class="description" id="description"></p>
       <dl class="metrics">
         <div><dt>Files</dt><dd id="file-count"></dd></div>
         <div><dt>Raw</dt><dd id="raw-count"></dd></div>
@@ -150,6 +156,17 @@
     </div>
     <figure>
       <figcaption class="figure-head"><strong id="map-title">Pulse map</strong><span id="map-range"></span></figcaption>
+      <div class="map-controls">
+        <div class="toggle" role="group" aria-label="Pulse map recordings">
+          <button type="button" data-map-series="A" aria-pressed="false">A</button>
+          <button type="button" data-map-series="B" aria-pressed="false">B</button>
+          <button type="button" data-map-series="both" aria-pressed="true">Both</button>
+        </div>
+        <div class="toggle" role="group" aria-label="Pulse map data">
+          <button type="button" data-map-mode="raw" aria-pressed="true">Full captures</button>
+          <button type="button" data-map-mode="burst" aria-pressed="false">Selected bursts</button>
+        </div>
+      </div>
       <div class="viewfinder"><canvas id="map" role="img"></canvas></div>
       <div class="legend" id="map-key"></div>
       <p id="map-note" class="note">Angle follows time clockwise. Radius is log pulse width.</p>
@@ -158,11 +175,18 @@
   <section id="compare" aria-labelledby="compare-heading">
     <div class="section-head">
       <h2 id="compare-heading">Compare two signals</h2>
-      <label id="window-control">Timing window <select id="window">
-        <option value="0">Full capture</option>
+      <div class="inventory-tools" id="timing-controls">
+        <label for="trace-source">Waveforms</label>
+        <select id="trace-source">
+          <option value="raw">Full captures</option>
+          <option value="burst">Selected bursts</option>
+        </select>
+        <label id="window-control">Timing window <select id="window">
+        <option value="0">Entire selection</option>
         <option value="50000">First 50 ms</option>
         <option value="100000">First 100 ms</option>
-      </select></label>
+        </select></label>
+      </div>
     </div>
     <div class="pair" id="pair"></div>
     <div class="probe" id="probe">
@@ -196,15 +220,130 @@
 <template id="card">
   <article class="card">
     <label><span class="label"></span><select></select></label>
+    <label class="burst-picker" hidden><span>Burst</span> <select></select></label>
     <div class="viewfinder trace"><canvas role="img"></canvas></div>
     <div class="viewfinder fields"></div>
     <p class="readout"></p>
   </article>
 </template>
-<script id="dataset" type="application/json">[{"file":"Ari_samsung.ir","name":"Power","kind":"raw","frequency":38000,"duty":33,"timings":[1222,1171,443,556,433,882,440,2374,437,877,434,565,434,1485,441,1768,439,2374,437,562,437,2377,434,1170,433,88144,1226,1169,434,564,435,880,442,2371,440,875,436,562,437,1483,432,1776,441,2372,439,560,439,2374,437,1167,436,87274,1232,1162,441,558,441,874,437,2376,435,880,442,557,442,1477,438,1770,437,2377,434,565,434,2379,442,1162,441]},{"file":"Ari_samsung.ir","name":"Enter","kind":"raw","frequency":38000,"duty":33,"timings":[1223,1171,441,558,440,874,436,2378,440,874,436,563,435,879,442,2056,440,559,439,1770,435,2063,433,2381,437,87140,309,954,304,379,307,666,301]},{"file":"Ari_samsung.ir","name":"Up","kind":"raw","frequency":38000,"duty":33,"timings":[1223,1170,441,558,440,874,436,2378,440,874,436,563,435,880,440,1768,436,563,435,1774,441,2661,438,2376,442,89898,303,986,282,374,301,671,306]},{"file":"Ari_samsung.ir","name":"Down","kind":"raw","frequency":38000,"duty":33,"timings":[1226,1168,433,566,442,873,437,2376,441,874,436,563,435,880,440,1768,436,879,441,1768,436,2667,441,1767,437,87141,308,955,303,381,305,668,309]},{"file":"Laserdisk.ir","name":"Play","kind":"raw","frequency":38000,"duty":33,"timings":[8557,4248,554,497,573,502,568,506,544,1582,569,506,606,1518,571,505,544,1581,570,1553,577,1574,546,1580,571,504,546,1579,572,503,547,1578,573,502,548,1578,573,1551,569,1582,549,501,569,1581,550,500,570,506,575,500,549,500,570,506,575,500,549,1575,566,509,551,1575,566,1558,572,1579,552,37862,8552,4253,549,501,569,506,575,500,549,1576,575,500,549,1576,575,499,550,1575,566,1558,572,1580,551,1574,567,508,552,1574,567,508,552,1573,568,507,553,1573,568,1557,574,1577,554,497,573,1577,543,506,575,501,569,506,543,506,575,501,569,505,544,1581,570,505,544,1581,570,1555,576,1574,546]},{"file":"Tony_samsung.ir","name":"Power","kind":"parsed","protocol":"Samsung32","address":"05","command":"48"},{"file":"remote.ir","name":"SIRC_15","kind":"parsed","protocol":"SIRC","address":"01","command":"15"},{"file":"remote2.ir","name":"Power","kind":"parsed","protocol":"Samsung32","address":"07","command":"02"},{"file":"remote2.ir","name":"Volume_up","kind":"parsed","protocol":"Samsung32","address":"07","command":"07"},{"file":"remote2.ir","name":"Vol_down","kind":"parsed","protocol":"Samsung32","address":"07","command":"0B"},{"file":"remote2.ir","name":"Chan_up","kind":"parsed","protocol":"Samsung32","address":"07","command":"12"},{"file":"remote2.ir","name":"Chan_dn","kind":"parsed","protocol":"Samsung32","address":"07","command":"10"}]</script>
+<script id="dataset" type="application/json">{"title":"Infrared explorer","label":"Flipper Zero · IR archive","description":"Compare saved infrared signals. Inspect recorded pulse envelopes or the decoded address and command stored on the Flipper.","gapUs":20000,"recordings":"recordings/","entries":[{"file":"Ari_samsung.ir","name":"Power","kind":"raw","frequency":38000,"duty":33,"timings":[1222,1171,443,556,433,882,440,2374,437,877,434,565,434,1485,441,1768,439,2374,437,562,437,2377,434,1170,433,88144,1226,1169,434,564,435,880,442,2371,440,875,436,562,437,1483,432,1776,441,2372,439,560,439,2374,437,1167,436,87274,1232,1162,441,558,441,874,437,2376,435,880,442,557,442,1477,438,1770,437,2377,434,565,434,2379,442,1162,441]},{"file":"Ari_samsung.ir","name":"Enter","kind":"raw","frequency":38000,"duty":33,"timings":[1223,1171,441,558,440,874,436,2378,440,874,436,563,435,879,442,2056,440,559,439,1770,435,2063,433,2381,437,87140,309,954,304,379,307,666,301]},{"file":"Ari_samsung.ir","name":"Up","kind":"raw","frequency":38000,"duty":33,"timings":[1223,1170,441,558,440,874,436,2378,440,874,436,563,435,880,440,1768,436,563,435,1774,441,2661,438,2376,442,89898,303,986,282,374,301,671,306]},{"file":"Ari_samsung.ir","name":"Down","kind":"raw","frequency":38000,"duty":33,"timings":[1226,1168,433,566,442,873,437,2376,441,874,436,563,435,880,440,1768,436,879,441,1768,436,2667,441,1767,437,87141,308,955,303,381,305,668,309]},{"file":"Laserdisk.ir","name":"Play","kind":"raw","frequency":38000,"duty":33,"timings":[8557,4248,554,497,573,502,568,506,544,1582,569,506,606,1518,571,505,544,1581,570,1553,577,1574,546,1580,571,504,546,1579,572,503,547,1578,573,502,548,1578,573,1551,569,1582,549,501,569,1581,550,500,570,506,575,500,549,500,570,506,575,500,549,1575,566,509,551,1575,566,1558,572,1579,552,37862,8552,4253,549,501,569,506,575,500,549,1576,575,500,549,1576,575,499,550,1575,566,1558,572,1580,551,1574,567,508,552,1574,567,508,552,1573,568,507,553,1573,568,1557,574,1577,554,497,573,1577,543,506,575,501,569,506,543,506,575,501,569,505,544,1581,570,505,544,1581,570,1555,576,1574,546]},{"file":"Tony_samsung.ir","name":"Power","kind":"parsed","protocol":"Samsung32","address":"05","command":"48"},{"file":"remote.ir","name":"SIRC_15","kind":"parsed","protocol":"SIRC","address":"01","command":"15"},{"file":"remote2.ir","name":"Power","kind":"parsed","protocol":"Samsung32","address":"07","command":"02"},{"file":"remote2.ir","name":"Volume_up","kind":"parsed","protocol":"Samsung32","address":"07","command":"07"},{"file":"remote2.ir","name":"Vol_down","kind":"parsed","protocol":"Samsung32","address":"07","command":"0B"},{"file":"remote2.ir","name":"Chan_up","kind":"parsed","protocol":"Samsung32","address":"07","command":"12"},{"file":"remote2.ir","name":"Chan_dn","kind":"parsed","protocol":"Samsung32","address":"07","command":"10"}]}</script>
+<script id="shared-pulse-map">
+// Shared by the standalone signal explorers and starter.
+const PulseMap = (() => {
+  function bind(root, onChange) {
+    function bindGroup(attribute, key) {
+      const controls = [...root.querySelectorAll(`[data-${attribute}]`)];
+      for (const button of controls) {
+        button.addEventListener("click", () => {
+          for (const control of controls) control.setAttribute("aria-pressed", control === button);
+          onChange(key, button.getAttribute(`data-${attribute}`));
+        });
+      }
+    }
+    bindGroup("map-series", "series");
+    bindGroup("map-mode", "mode");
+  }
+
+  function shows(series, letter) {
+    return series === "both" || series === letter;
+  }
+
+  function guide({ctx, width, height}, line) {
+    ctx.fillStyle = line;
+    ctx.globalAlpha = .65;
+    for (let x = 14; x < width - 10; x += 19) {
+      for (let y = 14; y < height - 10; y += 19) ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    return {cx: width / 2, cy: height / 2, outer: Math.min(width, height) / 2 - 35};
+  }
+
+  function mark(ctx, x, y, letter) {
+    if (letter === "A") {
+      ctx.fillRect(x - .75, y - .75, 1.5, 1.5);
+      return;
+    }
+    ctx.fillRect(x, y, 1, 1);
+    ctx.fillRect(x - 1, y - 1, 1, 1);
+    ctx.fillRect(x - 1, y + 1, 1, 1);
+    ctx.fillRect(x + 1, y - 1, 1, 1);
+    ctx.fillRect(x + 1, y + 1, 1, 1);
+  }
+
+  function draw(surface, series, span, {line, text}) {
+    const {ctx, width} = surface;
+    const {cx, cy, outer} = guide(surface, line);
+    const inner = outer * .16;
+    const turn = Math.PI * 2;
+    const angleAt = time => time / span * turn - Math.PI / 2;
+    const visible = series.map(({letter, color, timings}) => {
+      const intervals = [];
+      let start = 0;
+      for (const pulse of timings) {
+        if (start >= span) break;
+        const duration = Math.abs(pulse);
+        if (duration > 0) intervals.push({start, duration});
+        start += duration;
+      }
+      return {letter, color, intervals};
+    });
+    let minimum = Infinity;
+    let maximum = 0;
+    for (const {intervals} of visible) {
+      for (const {duration} of intervals) {
+        minimum = Math.min(minimum, duration);
+        maximum = Math.max(maximum, duration);
+      }
+    }
+    if (!maximum) return;
+    const low = Math.floor(Math.log10(minimum));
+    const high = Math.max(low + 1, Math.ceil(Math.log10(maximum)));
+    const radiusAt = duration => inner + (outer - inner) * (Math.log10(duration) - low) / (high - low);
+    ctx.strokeStyle = line;
+    for (let power = low; power <= high; power++) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radiusAt(10 ** power), 0, turn);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let tick = 0; tick < 12; tick++) {
+      const angle = angleAt(tick * span / 12);
+      const begin = tick % 3 === 0 ? 0 : outer - 6;
+      ctx.moveTo(cx + Math.cos(angle) * begin, cy + Math.sin(angle) * begin);
+      ctx.lineTo(cx + Math.cos(angle) * (outer + 5), cy + Math.sin(angle) * (outer + 5));
+    }
+    ctx.stroke();
+    for (const {letter, color, intervals} of visible) {
+      const occupied = new Set();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = letter === "A" ? .72 : .67;
+      for (const {start, duration} of intervals) {
+        const angle = angleAt(start);
+        const radius = radiusAt(duration);
+        const x = Math.round(cx + Math.cos(angle) * radius);
+        const y = Math.round(cy + Math.sin(angle) * radius);
+        const pixel = y * width + x;
+        if (occupied.has(pixel)) continue;
+        occupied.add(pixel);
+        mark(ctx, x, y, letter);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = text;
+    ctx.textAlign = "center";
+    ctx.fillText("0 ms ↻", cx, cy - outer - 10);
+    ctx.fillText(`${Number((span / 2000).toFixed(2))} ms`, cx, cy + outer + 19);
+    ctx.textAlign = "left";
+    ctx.fillText(`10^${low}–10^${high} µs`, 11, 20);
+  }
+
+  return {bind, shows, guide, mark, draw};
+})();
+</script>
 <script>
 "use strict";
-const entries = JSON.parse(document.querySelector("#dataset").textContent);
+const dataset = JSON.parse(document.querySelector("#dataset").textContent);
+const {entries} = dataset;
 const dom = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
 const palette = getComputedStyle(document.documentElement);
 const ink = name => palette.getPropertyValue(name).trim();
@@ -215,14 +354,55 @@ const files = [...new Set(entries.map(entry => entry.file))];
 const isRaw = entry => entry.kind === "raw";
 const ms = (time, precision = 3) => `${Number((time / 1000).toFixed(precision))} ms`;
 const khz = frequency => `${frequency / 1000} kHz`;
-const nameOf = entry => `${entry.file.replace(/\.ir$/i, "")} / ${entry.name}`;
+const nameOf = entry => `${entry.file.replace(/\.(ir|sub)$/i, "")} / ${entry.name}`;
 const rawCount = entries.filter(isRaw).length;
+let mapSeries = "both";
+let mapMode = "raw";
+const gapUs = dataset.gapUs ?? 20_000;
+const hasFrames = entries.some(entry => Array.isArray(entry.frames));
+const titleWords = dataset.title.split(" ");
+const titleTail = document.createElement("span");
+titleTail.textContent = titleWords.length > 1 ? titleWords.pop() : "";
+dom.title.append(titleWords.join(" "), titleTail);
+dom.brand.textContent = dataset.title;
+dom["archive-label"].textContent = dataset.label;
+dom.description.textContent = dataset.description;
+document.title = dataset.title;
+
+function timingSeries(timings) {
+  const edges = [0];
+  for (const pulse of timings) edges.push(edges.at(-1) + Math.abs(pulse));
+  return {timings, edges, duration: edges.at(-1)};
+}
+
+function isMark(pulse, index, encoding) {
+  return encoding === "signed" ? pulse > 0 : index % 2 === 0;
+}
+
+function findBursts(entry) {
+  if (hasFrames) return entry.frames ?? [];
+  const bursts = [];
+  let start = 0;
+  for (const [index, pulse] of entry.timings.entries()) {
+    if (!isMark(pulse, index, entry.encoding) && Math.abs(pulse) >= gapUs) {
+      if (index > start) bursts.push({start, end: index});
+      start = index + 1;
+    }
+  }
+  if (start < entry.timings.length) bursts.push({start, end: entry.timings.length});
+  return bursts;
+}
 
 for (const entry of entries.filter(isRaw)) {
-  entry.edges = [0];
-  for (const width of entry.timings) entry.edges.push(entry.edges.at(-1) + width);
-  entry.duration = entry.edges.at(-1);
+  Object.assign(entry, timingSeries(entry.timings));
+  entry.bursts = findBursts(entry);
 }
+if (hasFrames) {
+  document.querySelector('[data-map-mode="burst"]').textContent = "Selected frames";
+  dom["trace-source"].options[1].textContent = "Selected frames";
+}
+const segmentName = hasFrames ? "Frame" : "Burst";
+document.querySelector("#card").content.querySelector(".burst-picker span").textContent = segmentName;
 dom["file-count"].textContent = files.length;
 dom["raw-count"].textContent = rawCount;
 dom["parsed-count"].textContent = entries.length - rawCount;
@@ -245,13 +425,21 @@ const channels = ["A", "B"].map((letter, index) => {
     select.append(group);
   }
   const rawFiles = [...new Set(entries.filter(isRaw).map(entry => entry.file))];
-  select.value = entries.findIndex(entry => isRaw(entry) && entry.file === rawFiles[index % rawFiles.length]);
+  const preferred = entries.findIndex(entry => isRaw(entry) && entry.file === rawFiles[index % (rawFiles.length || 1)]);
+  select.value = preferred < 0 ? index % entries.length : preferred;
   dom.pair.append(card);
   const channel = {
     letter, key, index, select, canvas: card.querySelector("canvas"),
     trace: card.querySelector(".trace"), fields: card.querySelector(".fields"), readout: card.querySelector(".readout"),
+    picker: card.querySelector(".burst-picker"), burst: card.querySelector(".burst-picker select"),
   };
-  select.addEventListener("change", updateComparison);
+  channel.burst.setAttribute("aria-label", `${segmentName} for ${letter}`);
+  select.addEventListener("change", () => {
+    loadBursts(channel);
+    updateComparison();
+  });
+  channel.burst.addEventListener("change", updateComparison);
+  loadBursts(channel);
   channel.canvas.addEventListener("click", event => {
     const {left, right} = traceBounds(channel.canvas.clientWidth);
     const x = (event.clientX - channel.canvas.getBoundingClientRect().left - left) / (right - left);
@@ -262,16 +450,35 @@ const channels = ["A", "B"].map((letter, index) => {
   return channel;
 });
 
+function loadBursts(channel) {
+  const entry = entries[channel.select.value];
+  channel.burst.replaceChildren(...(entry.bursts ?? []).map(({start}, index) =>
+    new Option(`#${index + 1} · ${ms(entry.edges[start])}`, index)));
+}
+
+function rawSelection(selection, source) {
+  const {channel, entry} = selection;
+  if (!isRaw(entry)) return [];
+  if (source === "raw") return [selection];
+  const burst = entry.bursts[channel.burst.value];
+  if (!burst) return [];
+  const segment = timingSeries(entry.timings.slice(burst.start, burst.end));
+  return [{channel, entry: {...entry, ...segment, offset: burst.start}}];
+}
+
 const inventoryRows = entries.map((entry, id) => {
   const row = dom.inventory.insertRow();
   const name = document.createElement("th");
   name.scope = "row";
   name.textContent = entry.name;
   row.append(name);
-  const file = document.createElement("a");
-  file.textContent = entry.file;
-  file.href = "recordings/" + encodeURIComponent(entry.file);
-  row.insertCell().append(file);
+  const file = row.insertCell();
+  if (dataset.recordings) {
+    const link = document.createElement("a");
+    link.textContent = entry.file;
+    link.href = dataset.recordings + encodeURIComponent(entry.file);
+    file.append(link);
+  } else file.textContent = entry.file;
   row.insertCell().textContent = isRaw(entry) ? "Raw" : entry.protocol;
   row.insertCell().textContent = isRaw(entry)
     ? `${entry.timings.length} intervals · ${ms(entry.duration)}`
@@ -284,6 +491,7 @@ const inventoryRows = entries.map((entry, id) => {
     button.setAttribute("aria-label", `Load ${nameOf(entry)} into ${channel.letter}`);
     button.addEventListener("click", () => {
       channel.select.value = id;
+      loadBursts(channel);
       updateComparison();
       channel.select.focus();
     });
@@ -322,78 +530,49 @@ function surface(canvas) {
   return {ctx, width, height};
 }
 
-function mark(ctx, x, y, index) {
-  if (index === 0) ctx.fillRect(x - 1, y - 1, 2, 2);
-  else {
-    for (const [dx, dy] of [[0, 0], [-2, -2], [2, 2], [-2, 2], [2, -2]]) {
-      ctx.fillRect(x + dx, y + dy, 1, 1);
-    }
-  }
-}
-
-function drawMap(raw, span, selections) {
-  const {ctx, width, height} = surface(dom.map);
-  const cx = width / 2;
-  const cy = height / 2;
-  const outer = Math.min(width, height) / 2 - 27;
-  const inner = outer * .22;
-  const turn = Math.PI * 2;
-  ctx.fillStyle = line;
-  for (let x = 12; x < width; x += 17) {
-    for (let y = 12; y < height; y += 17) ctx.fillRect(x, y, 1, 1);
-  }
-  const plotted = raw.length ? raw : selections;
+function drawMap(selections) {
+  const active = selections.filter(({channel}) => PulseMap.shows(mapSeries, channel.letter));
+  const raw = active.flatMap(selection => rawSelection(selection, mapMode));
+  const parsed = active.filter(({entry}) => !isRaw(entry));
+  const plotted = raw.length ? raw : parsed;
+  const surfaceData = surface(dom.map);
+  const {ctx, width, height} = surfaceData;
+  const span = Math.max(0, ...raw.map(({entry}) => entry.duration));
   dom["map-key"].replaceChildren(...plotted.map(({channel, entry}) => {
     const key = document.createElement("span");
     key.className = channel.key;
     key.textContent = `${channel.index === 0 ? "○" : "×"} ${channel.letter} · ${nameOf(entry)}`;
     return key;
   }));
-  dom["map-title"].textContent = raw.length ? "Pulse map" : "Saved field map";
-  dom["map-note"].textContent = raw.length
-    ? "Angle follows time clockwise. Radius is log pulse width."
-    : "Angle follows stored bit positions. Each ring pair shows 0 on the inner ring and 1 on the outer ring.";
-  dom["map-range"].textContent = raw.length ? `0–${ms(span)}` : "Saved fields";
-  if (!raw.length) {
-    drawFieldsMap(selections, ctx, cx, cy, inner, outer);
-    dom.map.setAttribute("aria-label", "Saved field map. The inner ring pair represents address and the outer pair command. Angle follows stored bit positions. Inner rings mark zero and outer rings one.");
+  dom["map-title"].textContent = !raw.length && parsed.length ? "Saved field map" : "Pulse map";
+  dom["map-range"].textContent = raw.length ? `0–${ms(span)}` : parsed.length ? "Saved fields" : "";
+  if (raw.length) {
+    const series = raw.map(({channel, entry}) => ({
+      letter: channel.letter, color: colors[channel.index], timings: entry.timings,
+    }));
+    PulseMap.draw(surfaceData, series, span, {line, text: muted});
+    const scope = mapMode === "raw" ? "Full captures" : `Selected ${segmentName.toLowerCase()}s`;
+    const note = "Angle follows time clockwise. Radius is log pulse width.";
+    dom["map-note"].textContent = [note,
+      mapMode === "burst" ? `Use the ${segmentName.toLowerCase()} pickers under Compare.` : "",
+      parsed.length ? "Decoded selections are shown in the comparison cards." : "",
+    ].filter(Boolean).join(" ");
+    dom.map.setAttribute("aria-label", `Pulse map. ${scope} for ${raw.map(({channel, entry}) => `${channel.letter}, ${nameOf(entry)}`).join(" and ")}. Clockwise time over ${ms(span)}. Logarithmic pulse width.`);
     return;
   }
-
-  const widths = raw.flatMap(({entry}) => entry.timings.filter((_, i) => entry.edges[i] < span));
-  const low = Math.floor(Math.log10(Math.min(...widths)));
-  const high = Math.max(low + 1, Math.ceil(Math.log10(Math.max(...widths))));
-  const radius = duration => inner + (outer - inner) * (Math.log10(duration) - low) / (high - low);
-  for (let power = low; power <= high; power++) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius(10 ** power), 0, turn);
-    ctx.stroke();
+  const {cx, cy, outer} = PulseMap.guide(surfaceData, line);
+  if (parsed.length) {
+    drawFieldsMap(parsed, ctx, cx, cy, outer * .22, outer);
+    dom["map-note"].textContent = "Angle follows stored bit positions. Each ring pair shows 0 on the inner ring and 1 on the outer ring.";
+    dom.map.setAttribute("aria-label", `Saved field map for ${parsed.map(({channel, entry}) => `${channel.letter}, ${nameOf(entry)}`).join(" and ")}. Address inside, command outside. Angle follows stored bit positions.`);
+  } else {
+    const message = `No selected ${segmentName.toLowerCase()}s to plot`;
+    ctx.fillStyle = muted;
+    ctx.textAlign = "center";
+    ctx.fillText(message, width / 2, height / 2);
+    dom["map-note"].textContent = message;
+    dom.map.setAttribute("aria-label", message);
   }
-  ctx.beginPath();
-  for (let tick = 0; tick < 12; tick++) {
-    const angle = tick / 12 * turn - Math.PI / 2;
-    const start = tick % 3 === 0 ? 0 : outer - 6;
-    ctx.moveTo(cx + Math.cos(angle) * start, cy + Math.sin(angle) * start);
-    ctx.lineTo(cx + Math.cos(angle) * (outer + 5), cy + Math.sin(angle) * (outer + 5));
-  }
-  ctx.stroke();
-
-  for (const {channel, entry} of raw) {
-    ctx.fillStyle = colors[channel.index];
-    entry.timings.forEach((duration, i) => {
-      const start = entry.edges[i];
-      if (start >= span) return;
-      const theta = start / span * turn - Math.PI / 2;
-      const r = radius(duration);
-      mark(ctx, cx + Math.cos(theta) * r, cy + Math.sin(theta) * r, channel.index);
-    });
-  }
-  ctx.fillStyle = muted;
-  ctx.fillText(`10^${low}–10^${high} µs`, 12, 20);
-  ctx.textAlign = "center";
-  ctx.fillText("0 ms ↻", cx, cy - outer - 9);
-  ctx.fillText(ms(span / 2), cx, cy + outer + 18);
-  dom.map.setAttribute("aria-label", `Pulse map for ${raw.map(({channel, entry}) => `${channel.letter}, ${nameOf(entry)}`).join(" and ")}. Clockwise time over ${ms(span)}. Logarithmic pulse width.`);
 }
 
 function bitString(hex) {
@@ -414,11 +593,12 @@ function drawFieldsMap(selections, ctx, cx, cy, inner, outer) {
       ctx.stroke();
     }
     for (const [series, row] of bits.entries()) {
-      ctx.fillStyle = colors[series];
+      const {channel} = selections[series];
+      ctx.fillStyle = colors[channel.index];
       [...row].forEach((bit, slot) => {
-        const theta = (slot + (series === 0 ? .37 : .63)) / slots * turn - Math.PI / 2;
+        const theta = (slot + (channel.index === 0 ? .37 : .63)) / slots * turn - Math.PI / 2;
         const r = ring(Number(bit));
-        mark(ctx, cx + Math.cos(theta) * r, cy + Math.sin(theta) * r, series);
+        PulseMap.mark(ctx, cx + Math.cos(theta) * r, cy + Math.sin(theta) * r, channel.letter);
       });
     }
   }
@@ -457,9 +637,9 @@ function drawTrace(channel, entry, span, time) {
 
   ctx.strokeStyle = colors[channel.index];
   ctx.beginPath();
-  ctx.moveTo(left, top);
+  ctx.moveTo(left, isMark(entry.timings[0], entry.offset ?? 0, entry.encoding) ? top : bottom);
   for (let i = 0; i < entry.timings.length && entry.edges[i] < span; i++) {
-    const y = i % 2 === 0 ? top : bottom;
+    const y = isMark(entry.timings[i], i + (entry.offset ?? 0), entry.encoding) ? top : bottom;
     ctx.lineTo(xAt(entry.edges[i]), y);
     ctx.lineTo(xAt(Math.min(entry.edges[i + 1], span)), y);
   }
@@ -511,20 +691,30 @@ let state;
 
 function updateComparison() {
   const selections = channels.map(channel => ({channel, entry: entries[channel.select.value]}));
-  const raw = selections.filter(({entry}) => isRaw(entry));
+  const raw = selections.flatMap(selection => rawSelection(selection, dom["trace-source"].value));
+  const hasRaw = selections.some(({entry}) => isRaw(entry));
   const longest = Math.max(0, ...raw.map(({entry}) => entry.duration));
   const span = Math.min(longest, Number(dom.window.value) || longest);
   state = {selections, raw, span};
 
   dom.probe.hidden = !raw.length;
+  dom["timing-controls"].hidden = !hasRaw;
   dom["window-control"].hidden = !raw.length;
   const [a, b] = selections.map(({entry}) => entry);
   const comparable = !isRaw(a) && !isRaw(b) && a.protocol === b.protocol;
   selections.forEach(({channel, entry}, index) => {
-    channel.trace.hidden = !isRaw(entry);
+    const rawView = raw.find(item => item.channel === channel);
+    channel.trace.hidden = !rawView;
+    const usesSegments = dom["trace-source"].value === "burst" ||
+      (mapMode === "burst" && PulseMap.shows(mapSeries, channel.letter));
+    channel.picker.hidden = !usesSegments || !entry.bursts?.length;
     channel.fields.hidden = isRaw(entry);
     if (isRaw(entry)) {
-      channel.readout.textContent = `${entry.timings.length} intervals · ${ms(entry.duration)} · ${khz(entry.frequency)} · ${entry.duty}% duty`;
+      const shown = rawView?.entry ?? entry;
+      const metadata = [entry.frequency ? khz(entry.frequency) : "", entry.duty != null ? `${entry.duty}% duty` : ""];
+      channel.readout.textContent = rawView
+        ? [`${shown.timings.length} intervals`, ms(shown.duration), ...metadata].filter(Boolean).join(" · ")
+        : `No selected ${segmentName.toLowerCase()}`;
     } else {
       renderFields(channel.fields, entry, comparable ? selections[1 - index].entry : null);
       channel.readout.textContent = `${entry.protocol} · Saved fields`;
@@ -533,11 +723,11 @@ function updateComparison() {
   dom.comparison.textContent = comparable
     ? "Highlighted positions differ in equal-width fields for the same saved protocol. Bits are displayed most significant first."
     : raw.length === 2
-      ? "Both envelopes share a time scale. Mark and space follow alternating stored intervals, starting with mark."
-      : raw.length
-        ? "Only the raw entry supplies pulse timings. The decoded entry is displayed as saved fields."
+      ? "Both envelopes share a time scale and start at their respective origins."
+      : hasRaw
+        ? "Raw timing and saved decoded fields are displayed where available."
         : "Both entries contain decoded fields. Bits are displayed most significant first.";
-  drawMap(raw, span, selections);
+  drawMap(selections);
   updateCursor();
   updateInventory();
 }
@@ -548,7 +738,7 @@ function updateCursor() {
   const time = Number(dom.cursor.value) / 1000 * span;
   const readings = raw.map(({channel, entry}) => {
     const index = entry.edges.findIndex(edge => edge > time) - 1;
-    const interval = index < 0 ? "—" : `${index % 2 === 0 ? "mark" : "space"} ${entry.timings[index]} µs`;
+    const interval = index < 0 ? "—" : `${isMark(entry.timings[index], index + (entry.offset ?? 0), entry.encoding) ? "mark" : "space"} ${Math.abs(entry.timings[index])} µs`;
     drawTrace(channel, entry, span, time);
     return `${channel.letter} ${interval}`;
   });
@@ -560,10 +750,16 @@ function updateCursor() {
 dom["file-filter"].addEventListener("change", updateInventory);
 dom["kind-filter"].addEventListener("change", updateInventory);
 dom.window.addEventListener("change", updateComparison);
+dom["trace-source"].addEventListener("change", updateComparison);
+PulseMap.bind(document, (key, value) => {
+  if (key === "series") mapSeries = value;
+  else mapMode = value;
+  updateComparison();
+});
 dom.cursor.addEventListener("input", updateCursor);
 updateComparison();
 const resize = new ResizeObserver(() => {
-  drawMap(state.raw, state.span, state.selections);
+  drawMap(state.selections);
   updateCursor();
 });
 for (const canvas of [dom.map, ...channels.map(channel => channel.canvas)]) resize.observe(canvas);

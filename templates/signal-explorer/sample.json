@@ -1,0 +1,69 @@
+{
+  "title": "Signal explorer",
+  "label": "Example dataset",
+  "description": "Compare two example timing captures and two saved decoded records. The sample values are illustrative.",
+  "gapUs": 20000,
+  "entries": [
+    {
+      "file": "example-01",
+      "name": "Pulse series",
+      "kind": "raw",
+      "timings": [
+        3000,
+        1200,
+        450,
+        850,
+        460,
+        500,
+        452,
+        23000,
+        3030,
+        1205,
+        456,
+        843,
+        458,
+        504,
+        455
+      ]
+    },
+    {
+      "file": "example-02",
+      "name": "Signed series",
+      "kind": "raw",
+      "encoding": "signed",
+      "timings": [
+        3250,
+        -1300,
+        490,
+        -890,
+        505,
+        -550,
+        499,
+        -27000,
+        3020,
+        -1180,
+        448,
+        -848,
+        434,
+        -510,
+        440
+      ]
+    },
+    {
+      "file": "example-03",
+      "name": "Field sample one",
+      "kind": "parsed",
+      "protocol": "Example",
+      "address": "02",
+      "command": "13"
+    },
+    {
+      "file": "example-03",
+      "name": "Field sample two",
+      "kind": "parsed",
+      "protocol": "Example",
+      "address": "02",
+      "command": "16"
+    }
+  ]
+}

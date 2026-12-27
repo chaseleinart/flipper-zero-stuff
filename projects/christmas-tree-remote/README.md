@@ -13,3 +13,5 @@ In the **Pulse Map**, choose **A**, **B**, or **Both**, then choose **Full captu
 | [Test signals](test-signals/) | Four synthesized comparison examples from the original project |
 
 The explorer embeds all 28 entries, so it opens without reading the adjacent `.sub` files. Its filenames refer to the original capture project. This repository keeps the exports alongside the explorer as an archive. Adding files to `recordings/` does not change the explorer's embedded inventory.
+
+For another dataset, use the [New World signal explorer template](../../templates/signal-explorer/).
