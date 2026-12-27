@@ -5,6 +5,7 @@ Flipper Zero recordings, project notes, and browser visualizations.
 | Project | Contents |
 | --- | --- |
 | [Christmas tree remotes](projects/christmas-tree-remote/) | 24 Sub-GHz recordings from two handsets, four synthesized test examples, and a New World–style signal explorer |
+| [Infrared remotes](projects/infrared-remotes/) | Five saved IR files with 12 signals and an offline timing and decoded-field explorer |
 
 ## Add a project
 

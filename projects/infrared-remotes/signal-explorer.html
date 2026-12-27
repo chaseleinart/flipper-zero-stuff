@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Infrared signal explorer</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101110;
+    --panel: #171817;
+    --line: #41443c;
+    --text: #eeeee6;
+    --muted: #aaad9f;
+    --a: #e1e4d9;
+    --b: #ff725e;
+    --focus: #ffe2a9;
+    font: 16px/1.52 "Roboto Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    color: var(--text);
+    background: var(--bg);
+  }
+  * { box-sizing: border-box; }
+  body, h1, h2, p, figure, dl, dd { margin: 0; }
+  main { max-width: 1320px; margin: auto; padding: 0 clamp(16px, 4vw, 52px) 58px; }
+  a { color: inherit; text-underline-offset: .3em; }
+  a:hover { color: var(--b); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  .masthead, nav, .metrics, .section-head, .figure-head, .legend, .probe, .inventory-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+  }
+  .masthead, .section-head, .figure-head, .legend { justify-content: space-between; }
+  .masthead { min-height: 64px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+  .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; }
+  .brand::before { content: ""; width: 7px; height: 7px; background: var(--b); }
+  .label, .brand, .figure-head, .metrics dt, thead {
+    font-size: .83rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  nav, .description, .metrics dt, .figure-head span, .legend, .note, .readout, caption, thead { color: var(--muted); }
+  nav, .note, .readout, .legend { font-size: .9rem; }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    gap: clamp(20px, 4vw, 50px);
+    align-items: center;
+    padding-block: clamp(24px, 4vw, 44px);
+    border-bottom: 1px solid var(--line);
+  }
+  .intro .label { color: var(--b); margin-bottom: 13px; }
+  h1 { font-size: clamp(2.65rem, 6.1vw, 5.6rem); line-height: .96; letter-spacing: -.075em; }
+  h1 span { display: block; }
+  h2 { font-size: clamp(1.3rem, 2.3vw, 1.75rem); letter-spacing: -.045em; }
+  .description { margin: 17px 0; max-width: 42ch; }
+  .metrics { border-top: 1px solid var(--line); padding-top: 11px; gap: 10px 0; }
+  .metrics div { padding-inline: clamp(8px, 1.4vw, 17px); border-right: 1px solid var(--line); }
+  .metrics div:first-child { padding-left: 0; }
+  .metrics div:last-child { border-right: 0; }
+  .metrics dd { font-size: 1.2rem; }
+  figure, .card { min-width: 0; }
+  .figure-head { margin-bottom: 7px; }
+  .legend, .note { margin-top: 8px; }
+  .a { color: var(--a); }
+  .b { color: var(--b); }
+  .viewfinder {
+    position: relative;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    --corner: linear-gradient(var(--a), var(--a));
+  }
+  .viewfinder::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    background:
+      var(--corner) 0 0 / 11px 1px, var(--corner) 0 0 / 1px 11px,
+      var(--corner) 100% 0 / 11px 1px, var(--corner) 100% 0 / 1px 11px,
+      var(--corner) 0 100% / 11px 1px, var(--corner) 0 100% / 1px 11px,
+      var(--corner) 100% 100% / 11px 1px, var(--corner) 100% 100% / 1px 11px;
+    background-repeat: no-repeat;
+  }
+  canvas { display: block; width: 100%; }
+  #map { height: clamp(258px, 28vw, 360px); }
+  section { margin-top: 28px; }
+  .section-head { margin-bottom: 10px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card { background: var(--panel); padding: clamp(10px, 1.6vw, 18px); border: 1px solid var(--line); }
+  .card label { display: grid; gap: 5px; }
+  .card select { width: 100%; margin-bottom: 10px; }
+  .trace canvas { height: 137px; cursor: crosshair; }
+  button, select, input { font: inherit; }
+  button, select { color: inherit; background: var(--panel); border: 1px solid var(--line); min-height: 36px; }
+  button { padding: 3px 10px; cursor: pointer; }
+  button:hover { border-color: var(--text); }
+  select { max-width: 100%; padding: 4px 7px; }
+  .probe { margin-top: 9px; padding: 8px 11px; border: 1px solid var(--line); }
+  .probe input { min-width: 80px; flex: 1; accent-color: var(--b); }
+  .readout { margin-top: 8px; }
+  .fields { padding: 10px; }
+  .field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+  .field + .field { margin-top: 9px; }
+  .field dt { min-width: 9ch; color: var(--muted); }
+  .field dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .bits { font-size: .85rem; padding-inline: 5px; border: 1px solid var(--line); }
+  .bits mark { color: var(--bg); background: var(--b); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  caption { text-align: left; padding-bottom: 8px; }
+  th, td { padding: 7px 9px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { font-weight: 500; }
+  td:last-child { width: 1%; }
+  td button + button { margin-left: 4px; }
+  tbody tr[data-selected] { background: var(--panel); }
+  @media (max-width: 760px) {
+    .hero, .pair { grid-template-columns: minmax(0, 1fr); }
+    .hero { gap: 24px; }
+  }
+  @media (max-width: 430px) {
+    .masthead { align-items: flex-start; flex-direction: column; justify-content: center; }
+    .probe output { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main id="top">
+  <header class="masthead">
+    <a class="brand" href="#top">Infrared explorer</a>
+    <nav aria-label="Explorer">
+      <a href="#compare">Compare</a>
+      <a href="#captures">Inventory</a>
+      <a href="README.md">Project notes</a>
+    </nav>
+  </header>
+  <div class="hero">
+    <div class="intro">
+      <p class="label">Flipper Zero · IR archive</p>
+      <h1>Infrared <span>explorer</span></h1>
+      <p class="description">Compare saved infrared signals. Inspect recorded pulse envelopes or the decoded address and command stored on the Flipper.</p>
+      <dl class="metrics">
+        <div><dt>Files</dt><dd id="file-count"></dd></div>
+        <div><dt>Raw</dt><dd id="raw-count"></dd></div>
+        <div><dt>Decoded</dt><dd id="parsed-count"></dd></div>
+      </dl>
+    </div>
+    <figure>
+      <figcaption class="figure-head"><strong id="map-title">Pulse map</strong><span id="map-range"></span></figcaption>
+      <div class="viewfinder"><canvas id="map" role="img"></canvas></div>
+      <div class="legend" id="map-key"></div>
+      <p id="map-note" class="note">Angle follows time clockwise. Radius is log pulse width.</p>
+    </figure>
+  </div>
+  <section id="compare" aria-labelledby="compare-heading">
+    <div class="section-head">
+      <h2 id="compare-heading">Compare two signals</h2>
+      <label id="window-control">Timing window <select id="window">
+        <option value="0">Full capture</option>
+        <option value="50000">First 50 ms</option>
+        <option value="100000">First 100 ms</option>
+      </select></label>
+    </div>
+    <div class="pair" id="pair"></div>
+    <div class="probe" id="probe">
+      <label for="cursor">Time cursor</label>
+      <input id="cursor" type="range" min="0" max="1000" value="0">
+      <output id="position" for="cursor"></output>
+    </div>
+    <p id="comparison" class="note" aria-live="polite"></p>
+  </section>
+  <section id="captures" aria-labelledby="inventory-heading">
+    <div class="section-head">
+      <h2 id="inventory-heading">Signal inventory</h2>
+      <div class="inventory-tools">
+        <label>File <select id="file-filter"></select></label>
+        <label>Type <select id="kind-filter">
+          <option value="">All types</option>
+          <option value="raw">Raw</option>
+          <option value="parsed">Decoded</option>
+        </select></label>
+      </div>
+    </div>
+    <div class="scroll" role="region" aria-label="Signal inventory table" tabindex="0">
+      <table>
+        <caption id="inventory-count" aria-live="polite"></caption>
+        <thead><tr><th scope="col">Button</th><th scope="col">File</th><th scope="col">Format</th><th scope="col">Details</th><th scope="col">Load into</th></tr></thead>
+        <tbody id="inventory"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<template id="card">
+  <article class="card">
+    <label><span class="label"></span><select></select></label>
+    <div class="viewfinder trace"><canvas role="img"></canvas></div>
+    <div class="viewfinder fields"></div>
+    <p class="readout"></p>
+  </article>
+</template>
+<script id="dataset" type="application/json">[{"file":"Ari_samsung.ir","name":"Power","kind":"raw","frequency":38000,"duty":33,"timings":[1222,1171,443,556,433,882,440,2374,437,877,434,565,434,1485,441,1768,439,2374,437,562,437,2377,434,1170,433,88144,1226,1169,434,564,435,880,442,2371,440,875,436,562,437,1483,432,1776,441,2372,439,560,439,2374,437,1167,436,87274,1232,1162,441,558,441,874,437,2376,435,880,442,557,442,1477,438,1770,437,2377,434,565,434,2379,442,1162,441]},{"file":"Ari_samsung.ir","name":"Enter","kind":"raw","frequency":38000,"duty":33,"timings":[1223,1171,441,558,440,874,436,2378,440,874,436,563,435,879,442,2056,440,559,439,1770,435,2063,433,2381,437,87140,309,954,304,379,307,666,301]},{"file":"Ari_samsung.ir","name":"Up","kind":"raw","frequency":38000,"duty":33,"timings":[1223,1170,441,558,440,874,436,2378,440,874,436,563,435,880,440,1768,436,563,435,1774,441,2661,438,2376,442,89898,303,986,282,374,301,671,306]},{"file":"Ari_samsung.ir","name":"Down","kind":"raw","frequency":38000,"duty":33,"timings":[1226,1168,433,566,442,873,437,2376,441,874,436,563,435,880,440,1768,436,879,441,1768,436,2667,441,1767,437,87141,308,955,303,381,305,668,309]},{"file":"Laserdisk.ir","name":"Play","kind":"raw","frequency":38000,"duty":33,"timings":[8557,4248,554,497,573,502,568,506,544,1582,569,506,606,1518,571,505,544,1581,570,1553,577,1574,546,1580,571,504,546,1579,572,503,547,1578,573,502,548,1578,573,1551,569,1582,549,501,569,1581,550,500,570,506,575,500,549,500,570,506,575,500,549,1575,566,509,551,1575,566,1558,572,1579,552,37862,8552,4253,549,501,569,506,575,500,549,1576,575,500,549,1576,575,499,550,1575,566,1558,572,1580,551,1574,567,508,552,1574,567,508,552,1573,568,507,553,1573,568,1557,574,1577,554,497,573,1577,543,506,575,501,569,506,543,506,575,501,569,505,544,1581,570,505,544,1581,570,1555,576,1574,546]},{"file":"Tony_samsung.ir","name":"Power","kind":"parsed","protocol":"Samsung32","address":"05","command":"48"},{"file":"remote.ir","name":"SIRC_15","kind":"parsed","protocol":"SIRC","address":"01","command":"15"},{"file":"remote2.ir","name":"Power","kind":"parsed","protocol":"Samsung32","address":"07","command":"02"},{"file":"remote2.ir","name":"Volume_up","kind":"parsed","protocol":"Samsung32","address":"07","command":"07"},{"file":"remote2.ir","name":"Vol_down","kind":"parsed","protocol":"Samsung32","address":"07","command":"0B"},{"file":"remote2.ir","name":"Chan_up","kind":"parsed","protocol":"Samsung32","address":"07","command":"12"},{"file":"remote2.ir","name":"Chan_dn","kind":"parsed","protocol":"Samsung32","address":"07","command":"10"}]</script>
+<script>
+"use strict";
+const entries = JSON.parse(document.querySelector("#dataset").textContent);
+const dom = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
+const palette = getComputedStyle(document.documentElement);
+const ink = name => palette.getPropertyValue(name).trim();
+const colors = [ink("--a"), ink("--b")];
+const muted = ink("--muted");
+const line = ink("--line");
+const files = [...new Set(entries.map(entry => entry.file))];
+const isRaw = entry => entry.kind === "raw";
+const ms = (time, precision = 3) => `${Number((time / 1000).toFixed(precision))} ms`;
+const khz = frequency => `${frequency / 1000} kHz`;
+const nameOf = entry => `${entry.file.replace(/\.ir$/i, "")} / ${entry.name}`;
+const rawCount = entries.filter(isRaw).length;
+
+for (const entry of entries.filter(isRaw)) {
+  entry.edges = [0];
+  for (const width of entry.timings) entry.edges.push(entry.edges.at(-1) + width);
+  entry.duration = entry.edges.at(-1);
+}
+dom["file-count"].textContent = files.length;
+dom["raw-count"].textContent = rawCount;
+dom["parsed-count"].textContent = entries.length - rawCount;
+dom["file-filter"].append(new Option("All files", ""));
+for (const file of files) dom["file-filter"].append(new Option(file, file));
+
+const channels = ["A", "B"].map((letter, index) => {
+  const card = dom.card.content.firstElementChild.cloneNode(true);
+  const select = card.querySelector("select");
+  const key = index === 0 ? "a" : "b";
+  const label = card.querySelector("label span");
+  label.classList.add(key);
+  label.textContent = `${letter} · Signal`;
+  for (const file of files) {
+    const group = document.createElement("optgroup");
+    group.label = file;
+    entries.forEach((entry, id) => {
+      if (entry.file === file) group.append(new Option(entry.name, id));
+    });
+    select.append(group);
+  }
+  const rawFiles = [...new Set(entries.filter(isRaw).map(entry => entry.file))];
+  select.value = entries.findIndex(entry => isRaw(entry) && entry.file === rawFiles[index % rawFiles.length]);
+  dom.pair.append(card);
+  const channel = {
+    letter, key, index, select, canvas: card.querySelector("canvas"),
+    trace: card.querySelector(".trace"), fields: card.querySelector(".fields"), readout: card.querySelector(".readout"),
+  };
+  select.addEventListener("change", updateComparison);
+  channel.canvas.addEventListener("click", event => {
+    const {left, right} = traceBounds(channel.canvas.clientWidth);
+    const x = (event.clientX - channel.canvas.getBoundingClientRect().left - left) / (right - left);
+    dom.cursor.value = Math.round(Math.max(0, Math.min(1, x)) * 1000);
+    updateCursor();
+    dom.cursor.focus({preventScroll: true});
+  });
+  return channel;
+});
+
+const inventoryRows = entries.map((entry, id) => {
+  const row = dom.inventory.insertRow();
+  const name = document.createElement("th");
+  name.scope = "row";
+  name.textContent = entry.name;
+  row.append(name);
+  const file = document.createElement("a");
+  file.textContent = entry.file;
+  file.href = "recordings/" + encodeURIComponent(entry.file);
+  row.insertCell().append(file);
+  row.insertCell().textContent = isRaw(entry) ? "Raw" : entry.protocol;
+  row.insertCell().textContent = isRaw(entry)
+    ? `${entry.timings.length} intervals · ${ms(entry.duration)}`
+    : `Address ${entry.address} · Command ${entry.command}`;
+  const actions = row.insertCell();
+  for (const channel of channels) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = channel.letter;
+    button.setAttribute("aria-label", `Load ${nameOf(entry)} into ${channel.letter}`);
+    button.addEventListener("click", () => {
+      channel.select.value = id;
+      updateComparison();
+      channel.select.focus();
+    });
+    actions.append(button);
+  }
+  return row;
+});
+
+function updateInventory() {
+  const file = dom["file-filter"].value;
+  const kind = dom["kind-filter"].value;
+  let count = 0;
+  inventoryRows.forEach((row, id) => {
+    const entry = entries[id];
+    row.hidden = Boolean((file && entry.file !== file) || (kind && entry.kind !== kind));
+    row.toggleAttribute("data-selected", channels.some(channel => Number(channel.select.value) === id));
+    if (!row.hidden) count++;
+  });
+  dom["inventory-count"].textContent = `${count} of ${entries.length} saved signals`;
+}
+
+function surface(canvas) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const scale = Math.min(devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(width * scale)) canvas.width = Math.round(width * scale);
+  if (canvas.height !== Math.round(height * scale)) canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = muted;
+  ctx.strokeStyle = line;
+  ctx.font = "12px monospace";
+  ctx.textAlign = "left";
+  ctx.lineWidth = 1;
+  return {ctx, width, height};
+}
+
+function mark(ctx, x, y, index) {
+  if (index === 0) ctx.fillRect(x - 1, y - 1, 2, 2);
+  else {
+    for (const [dx, dy] of [[0, 0], [-2, -2], [2, 2], [-2, 2], [2, -2]]) {
+      ctx.fillRect(x + dx, y + dy, 1, 1);
+    }
+  }
+}
+
+function drawMap(raw, span, selections) {
+  const {ctx, width, height} = surface(dom.map);
+  const cx = width / 2;
+  const cy = height / 2;
+  const outer = Math.min(width, height) / 2 - 27;
+  const inner = outer * .22;
+  const turn = Math.PI * 2;
+  ctx.fillStyle = line;
+  for (let x = 12; x < width; x += 17) {
+    for (let y = 12; y < height; y += 17) ctx.fillRect(x, y, 1, 1);
+  }
+  const plotted = raw.length ? raw : selections;
+  dom["map-key"].replaceChildren(...plotted.map(({channel, entry}) => {
+    const key = document.createElement("span");
+    key.className = channel.key;
+    key.textContent = `${channel.index === 0 ? "○" : "×"} ${channel.letter} · ${nameOf(entry)}`;
+    return key;
+  }));
+  dom["map-title"].textContent = raw.length ? "Pulse map" : "Saved field map";
+  dom["map-note"].textContent = raw.length
+    ? "Angle follows time clockwise. Radius is log pulse width."
+    : "Angle follows stored bit positions. Each ring pair shows 0 on the inner ring and 1 on the outer ring.";
+  dom["map-range"].textContent = raw.length ? `0–${ms(span)}` : "Saved fields";
+  if (!raw.length) {
+    drawFieldsMap(selections, ctx, cx, cy, inner, outer);
+    dom.map.setAttribute("aria-label", "Saved field map. The inner ring pair represents address and the outer pair command. Angle follows stored bit positions. Inner rings mark zero and outer rings one.");
+    return;
+  }
+
+  const widths = raw.flatMap(({entry}) => entry.timings.filter((_, i) => entry.edges[i] < span));
+  const low = Math.floor(Math.log10(Math.min(...widths)));
+  const high = Math.max(low + 1, Math.ceil(Math.log10(Math.max(...widths))));
+  const radius = duration => inner + (outer - inner) * (Math.log10(duration) - low) / (high - low);
+  for (let power = low; power <= high; power++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius(10 ** power), 0, turn);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  for (let tick = 0; tick < 12; tick++) {
+    const angle = tick / 12 * turn - Math.PI / 2;
+    const start = tick % 3 === 0 ? 0 : outer - 6;
+    ctx.moveTo(cx + Math.cos(angle) * start, cy + Math.sin(angle) * start);
+    ctx.lineTo(cx + Math.cos(angle) * (outer + 5), cy + Math.sin(angle) * (outer + 5));
+  }
+  ctx.stroke();
+
+  for (const {channel, entry} of raw) {
+    ctx.fillStyle = colors[channel.index];
+    entry.timings.forEach((duration, i) => {
+      const start = entry.edges[i];
+      if (start >= span) return;
+      const theta = start / span * turn - Math.PI / 2;
+      const r = radius(duration);
+      mark(ctx, cx + Math.cos(theta) * r, cy + Math.sin(theta) * r, channel.index);
+    });
+  }
+  ctx.fillStyle = muted;
+  ctx.fillText(`10^${low}–10^${high} µs`, 12, 20);
+  ctx.textAlign = "center";
+  ctx.fillText("0 ms ↻", cx, cy - outer - 9);
+  ctx.fillText(ms(span / 2), cx, cy + outer + 18);
+  dom.map.setAttribute("aria-label", `Pulse map for ${raw.map(({channel, entry}) => `${channel.letter}, ${nameOf(entry)}`).join(" and ")}. Clockwise time over ${ms(span)}. Logarithmic pulse width.`);
+}
+
+function bitString(hex) {
+  return [...hex].map(digit => Number.parseInt(digit, 16).toString(2).padStart(4, "0")).join("");
+}
+
+function drawFieldsMap(selections, ctx, cx, cy, inner, outer) {
+  const fields = ["address", "command"];
+  const turn = Math.PI * 2;
+  ctx.textAlign = "center";
+  for (const [index, field] of fields.entries()) {
+    const bits = selections.map(({entry}) => bitString(entry[field]));
+    const slots = Math.max(...bits.map(row => row.length));
+    const ring = slot => inner + (outer - inner) * (index * 2 + slot + .35) / 4;
+    for (const value of [0, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, ring(value), 0, turn);
+      ctx.stroke();
+    }
+    for (const [series, row] of bits.entries()) {
+      ctx.fillStyle = colors[series];
+      [...row].forEach((bit, slot) => {
+        const theta = (slot + (series === 0 ? .37 : .63)) / slots * turn - Math.PI / 2;
+        const r = ring(Number(bit));
+        mark(ctx, cx + Math.cos(theta) * r, cy + Math.sin(theta) * r, series);
+      });
+    }
+  }
+  ctx.fillStyle = muted;
+  ctx.fillText("BIT 1 ↻", cx, cy - outer - 9);
+  ctx.fillText("ADDRESS / COMMAND", cx, cy + outer + 19);
+}
+
+function traceBounds(width) {
+  return {left: 55, right: width - 13};
+}
+
+function drawTrace(channel, entry, span, time) {
+  const {ctx, width, height} = surface(channel.canvas);
+  const {left, right} = traceBounds(width);
+  const top = 25;
+  const bottom = height - 35;
+  const xAt = elapsed => left + elapsed / span * (right - left);
+  ctx.fillText("Mark", 8, top + 4);
+  ctx.fillText("Space", 8, bottom + 4);
+  ctx.beginPath();
+  const divisions = width < 410 ? 3 : 4;
+  for (let i = 0; i <= divisions; i++) {
+    const tick = span * i / divisions;
+    const x = xAt(tick);
+    ctx.moveTo(x, top - 7);
+    ctx.lineTo(x, bottom + 6);
+    ctx.textAlign = i === 0 ? "left" : i === divisions ? "right" : "center";
+    ctx.fillText(ms(tick, 1), x, height - 9);
+  }
+  for (const y of [top, bottom]) {
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = colors[channel.index];
+  ctx.beginPath();
+  ctx.moveTo(left, top);
+  for (let i = 0; i < entry.timings.length && entry.edges[i] < span; i++) {
+    const y = i % 2 === 0 ? top : bottom;
+    ctx.lineTo(xAt(entry.edges[i]), y);
+    ctx.lineTo(xAt(Math.min(entry.edges[i + 1], span)), y);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = muted;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(xAt(time), top - 8);
+  ctx.lineTo(xAt(time), bottom + 6);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  channel.canvas.setAttribute("aria-label", `${nameOf(entry)} raw envelope. Shared time axis, zero to ${ms(span)}. Recorded interval total ${ms(entry.duration)}.`);
+}
+
+function renderFields(container, entry, other) {
+  const fields = document.createElement("dl");
+  for (const key of ["address", "command"]) {
+    const row = document.createElement("div");
+    row.className = "field";
+    const label = document.createElement("dt");
+    label.textContent = key === "address" ? "Address" : "Command";
+    const value = document.createElement("dd");
+    const hex = document.createElement("span");
+    hex.textContent = "0x" + entry[key];
+    value.append(hex);
+    const bits = bitString(entry[key]);
+    const comparison = other ? bitString(other[key]) : "";
+    const sameWidth = bits.length === comparison.length;
+    for (let i = 0; i < bits.length; i += 8) {
+      const byte = document.createElement("code");
+      byte.className = "bits";
+      [...bits.slice(i, i + 8)].forEach((bit, offset) => {
+        if (sameWidth && bit !== comparison[i + offset]) {
+          const changed = document.createElement("mark");
+          changed.textContent = bit;
+          byte.append(changed);
+        } else byte.append(bit);
+      });
+      value.append(byte);
+    }
+    row.append(label, value);
+    fields.append(row);
+  }
+  container.replaceChildren(fields);
+}
+
+let state;
+
+function updateComparison() {
+  const selections = channels.map(channel => ({channel, entry: entries[channel.select.value]}));
+  const raw = selections.filter(({entry}) => isRaw(entry));
+  const longest = Math.max(0, ...raw.map(({entry}) => entry.duration));
+  const span = Math.min(longest, Number(dom.window.value) || longest);
+  state = {selections, raw, span};
+
+  dom.probe.hidden = !raw.length;
+  dom["window-control"].hidden = !raw.length;
+  const [a, b] = selections.map(({entry}) => entry);
+  const comparable = !isRaw(a) && !isRaw(b) && a.protocol === b.protocol;
+  selections.forEach(({channel, entry}, index) => {
+    channel.trace.hidden = !isRaw(entry);
+    channel.fields.hidden = isRaw(entry);
+    if (isRaw(entry)) {
+      channel.readout.textContent = `${entry.timings.length} intervals · ${ms(entry.duration)} · ${khz(entry.frequency)} · ${entry.duty}% duty`;
+    } else {
+      renderFields(channel.fields, entry, comparable ? selections[1 - index].entry : null);
+      channel.readout.textContent = `${entry.protocol} · Saved fields`;
+    }
+  });
+  dom.comparison.textContent = comparable
+    ? "Highlighted positions differ in equal-width fields for the same saved protocol. Bits are displayed most significant first."
+    : raw.length === 2
+      ? "Both envelopes share a time scale. Mark and space follow alternating stored intervals, starting with mark."
+      : raw.length
+        ? "Only the raw entry supplies pulse timings. The decoded entry is displayed as saved fields."
+        : "Both entries contain decoded fields. Bits are displayed most significant first.";
+  drawMap(raw, span, selections);
+  updateCursor();
+  updateInventory();
+}
+
+function updateCursor() {
+  const {raw, span} = state;
+  if (!raw.length) return;
+  const time = Number(dom.cursor.value) / 1000 * span;
+  const readings = raw.map(({channel, entry}) => {
+    const index = entry.edges.findIndex(edge => edge > time) - 1;
+    const interval = index < 0 ? "—" : `${index % 2 === 0 ? "mark" : "space"} ${entry.timings[index]} µs`;
+    drawTrace(channel, entry, span, time);
+    return `${channel.letter} ${interval}`;
+  });
+  const label = [ms(time), ...readings].join(" · ");
+  dom.position.textContent = label;
+  dom.cursor.setAttribute("aria-valuetext", label);
+}
+
+dom["file-filter"].addEventListener("change", updateInventory);
+dom["kind-filter"].addEventListener("change", updateInventory);
+dom.window.addEventListener("change", updateComparison);
+dom.cursor.addEventListener("input", updateCursor);
+updateComparison();
+const resize = new ResizeObserver(() => {
+  drawMap(state.raw, state.span, state.selections);
+  updateCursor();
+});
+for (const canvas of [dom.map, ...channels.map(channel => channel.canvas)]) resize.observe(canvas);
+</script>
+</body>
+</html>
